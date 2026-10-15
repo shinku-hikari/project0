@@ -39,11 +39,13 @@ mvn test -Dtest=HmDianPingApplicationTests#contextLoads   # 单个方法
 
 ## 技术栈与配置
 
-Spring Boot 2.3.12 / JDK 1.8 / MyBatis-Plus 3.4.3 / Spring Data Redis + Lettuce / Redisson 3.13.6 / Hutool 5.7.17。
+Spring Boot 2.3.12 / JDK 1.8 / MyBatis-Plus 3.4.3 / Spring Data Redis + Lettuce / Redisson 3.13.6 / Hutool 5.7.17 / Caffeine 2.9.3(L1 本地缓存)。
+
+⚠️ Caffeine 必须停在 **2.9.x**:3.x 起要求 JDK 11。
 
 `src/main/resources/application.yaml` 里的凭据是**硬编码**的:
 
-- MySQL:`127.0.0.1:3306`,库名 **`toutiao`**(注意:建表脚本却叫 `db/hmdp.sql`,库名对不上,首次搭建需自行确认)。
+- MySQL:`127.0.0.1:3306`,库名 **`toutiao`**(注意:建表脚本却叫 `db/hmdp.sql`,库名对不上,首次搭建需自行确认)。JDBC URL 带 `allowPublicKeyRetrieval=true`:MySQL 8 默认用 `caching_sha2_password`,不开这个参数会报 `Public Key Retrieval is not allowed`。**该参数只适合本地开发**,生产开启等于允许中间人用假公钥骗取密码。
 - Redis:`127.0.0.1:6379`(虚拟机地址,不是 localhost),带密码。
 - 启动类 `HmDianPingApplication`,端口 8081。
 
@@ -64,16 +66,27 @@ Spring Boot 2.3.12 / JDK 1.8 / MyBatis-Plus 3.4.3 / Spring Data Redis + Lettuce 
 
 业务代码统一用 `utils/UserHolder.getUser()` 取当前用户,不在 controller 里手动解析 token。
 
-### 商铺缓存:三种策略并存
+### 商铺缓存:L1 Caffeine + L2 Redis 三级链路
 
-`ShopServiceImpl` 里保留了同一功能的多种实现(教学性质,方法上多有注释标注):
+`ShopServiceImpl.queryById` 走 **L1 本地 Caffeine → L2 Redis → MySQL**:
 
-- `queryByIdWithLock` —— 缓存击穿用**互斥锁**,`lock()`/`unlock()` 是手写 Lua 版分布式锁(见 `utils/RedisLock`)。
-- `queryByIdWithLogic` —— 缓存击穿用**逻辑过期**,配合 `utils/cacheclient.RedisQueryByIdWithLogic`,线程池 `Cache_REBUILD_EXECUTOR` 异步重建;缓存值包装成 `entity/RedisData`(带 `expireTime`)。
-- `queryById` —— 当前对外入口。
-- 缓存穿透统一用**空值缓存**(`CACHE_EMPTY_KEY`,短 TTL)。
+| 层 | 位置 | 说明 |
+|:---|:---|:---|
+| L1 | `cache/LocalCacheManager` | 进程内 Caffeine,读写不产生网络开销;值包装成 `cache/LocalCacheEntry`(业务值 + 逻辑过期时间) |
+| L2 | Redis `cache:shop:logic:{id}` | String 存 `RedisData` 的 JSON;Hutool 把 `expireTime` 序列化成**毫秒时间戳**,不是可读日期 |
+| L3 | MySQL | 回源 |
 
-改缓存逻辑前先确认当前哪个入口是活的,不要盲目改被注释掉的分支。
+**三道防护**:`cache:empty:{id}` 空值缓存防穿透;L2 **逻辑过期**防击穿(命中但已过期时仍返回旧值,由 `Cache_REBUILD_EXECUTOR` 后台重建,请求不阻塞);过期时长带随机抖动防雪崩。
+
+**L1 也必须带逻辑过期时间** —— 它挡在 L2 前面。若 L1 只判断「有没有」,那么只要它没被 Caffeine 淘汰,请求就永远走不到 L2,也就永远发现不了数据已逻辑过期,后台重建根本不会触发。
+
+**多实例一致性靠广播**:L1 分散在各实例 JVM 内,Redis 删不掉。`updateShopById` 的顺序固定为「写库 → 删 L2 → `PUBLISH cache:invalidate`」,各实例的 `CacheInvalidationListener` 收到后清自己的 L1;L1 自身的 5 分钟 TTL 是广播丢失时的兜底。**顺序不可颠倒**,反了会把旧值重新灌回缓存。
+
+> ⚠️ `queryById` 返回的 `Shop` 与 L1 中存的是**同一个对象引用**,调用方只读,不要 set 它的字段。
+
+`config/CacheConfig` 里为什么自己声明 `RedisMessageListenerContainer`:Spring Boot 2.3 的 `RedisAutoConfiguration` 只自动配置了 `RedisTemplate` / `StringRedisTemplate`,**不含订阅容器**。要加缓存失效频道在这里改 `ChannelTopic`。
+
+`ShopServiceImpl` 下半部分保留了两代旧实现(`queryByIdWithLock` 互斥锁、`queryByIdWithLogic` Hash 版逻辑过期)以及 `utils/cacheclient`,**都不在调用链上**,仅作对照。注意旧 `lock(String)` 拼出的锁 key 与新的 `tryLock(Long)` 不是同一把,互不影响。改缓存逻辑只需看上半部分。
 
 ### 优惠券秒杀:Lua 预扣 + Stream 异步落库
 
