@@ -5,13 +5,13 @@ spring:
     name: hmdp
   datasource:
     driver-class-name: com.mysql.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/toutiao?useSSL=false&serverTimezone=UTC
-    username: root
-    password: 
+    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/toutiao?useSSL=false&serverTimezone=UTC}"
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:}
   redis:
-    host: 127.0.0.1
-    port: 6379
-    password: ""
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
     lettuce:
       pool:
         max-active: 10
@@ -25,3 +25,13 @@ mybatis-plus:
 logging:
   level:
     com.hmdp: debug
+
+# 健康检查与指标,访问 http://localhost:8081/actuator/health
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always

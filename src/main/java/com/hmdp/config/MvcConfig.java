@@ -23,7 +23,8 @@ public class MvcConfig implements org.springframework.web.servlet.config.annotat
                         "/voucher/**",
                         "/shop-type/**",
                         "/upload/**",
-                        "/blog/hot"
+                        "/blog/hot",
+                        "/actuator/**"
                 ).order(1);//order值越大越后执行
     }
 }
