@@ -27,6 +27,8 @@ import java.util.Collections;
  * <p>秒杀链路分工:本类只做「Lua 原子预扣库存 + 投递订单消息」,响应在毫秒级返回;
  * 真正的落库由 {@link SeckillOrderConsumer} 异步消费 Redis Stream 完成,起到削峰作用。</p>
  *
+ * <p>★ [2026-10-15] 消费逻辑(原私有内部类 + 自注入代理)已整体移至 {@link SeckillOrderConsumer}。</p>
+ *
  * @author 虎哥
  * @since 2021-12-22
  */
@@ -67,6 +69,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         if (r== 2)
             return Result.fail("请勿重复下单");
         if (r== 3) {
+            // ★ [2026-10-15] 新增返回码 3:库存 key 不存在(活动未预热),原脚本此处会直接报错
             log.warn("秒杀券库存未预热(Redis 中无库存 key),已拒绝请求: voucherId={}", voucherId);
             return Result.fail("秒杀尚未开始");
         }

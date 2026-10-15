@@ -50,6 +50,9 @@ import static com.hmdp.Constant.RedisConstant.SECKILL_ORDER_STREAM;
  * <p>失败处理:业务性拒绝(库存不足、重复下单)属确定性失败,重试无意义,直接 ACK;
  * 系统异常则不予 ACK,留给下一轮重试,投递次数达到 {@code SECKILL_MAX_DELIVERY}
  * 后转入死信队列,避免一条坏消息把队列堵死。
+ *
+ * <p>★ [2026-10-15] 本类为解决「主循环读不到新消息」与「pending 处理死循环」两个缺陷而新增,
+ * 详见项目根目录 CHANGELOG.md。
  */
 @Slf4j
 @Component
@@ -93,6 +96,10 @@ public class SeckillOrderConsumer {
     /**
      * 阶段一:处理本消费者 PEL 中遗留的消息。
      * 这里 ID 传 {@code 0} 是<b>正确</b>用法 —— 目标就是读 pending。
+     *
+     * <p>★ [2026-10-15] 修复点:读到空即正常 return。
+     * 旧写法是先 {@code list.get(0)} 再判 null,空队列时先抛 IndexOutOfBounds 被 catch 吞掉,
+     * 配合外层 {@code while(true)} 形成死循环。
      */
     private void drainPending() {
         while (running) {
@@ -109,7 +116,12 @@ public class SeckillOrderConsumer {
         }
     }
 
-    /** 阶段二:用 {@code >} 阻塞等待新消息。 */
+    /**
+     * 阶段二:用 {@code >} 阻塞等待新消息。
+     *
+     * <p>★ [2026-10-15] 修复点:必须用 {@link ReadOffset#lastConsumed()}(即 ID {@code >})。
+     * 旧实现主循环用的是 {@code from("0")},读的是自己的 PEL,新消息永远不会被投递。
+     */
     private void readNewMessages() {
         while (running) {
             try {
@@ -180,7 +192,7 @@ public class SeckillOrderConsumer {
         return 1L;
     }
 
-    /** 把彻底处理不了的消息转存到死信队列,并记录原始信息便于排查。 */
+    /** ★ [2026-10-15] 新增:把彻底处理不了的消息转存到死信队列,避免坏消息无限重试堵死队列。 */
     private void moveToDeadLetterQueue(MapRecord<String, Object, Object> record, Exception cause) {
         try {
             Map<String, Object> data = new HashMap<>();

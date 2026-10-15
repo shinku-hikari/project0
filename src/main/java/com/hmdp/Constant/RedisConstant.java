@@ -11,6 +11,7 @@ public class RedisConstant {
     public static final String LOGIN_TOKEN_KEY="login:token:";
     public static final String SECKILL_STOCK_KEY="seckill:stock:";
     public static final String SECKILL_ORDER_KEY="seckill:order:";
+    // ★ [2026-10-15] 以下 5 个常量为秒杀消费者新增
     /** 秒杀订单消息队列(Redis Stream) */
     public static final String SECKILL_ORDER_STREAM="stream.orders";
     /** 死信队列:重试次数超限的消息转存于此,便于事后排查补偿 */
