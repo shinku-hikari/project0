@@ -73,6 +73,12 @@
             <artifactId>redisson</artifactId>
             <version>3.13.6</version>
         </dependency>
+        <!--本地缓存 Caffeine:L1 层。2.9.x 是兼容 JDK 8 的最后一条版本线,3.x 起要求 JDK 11-->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+            <version>2.9.3</version>
+        </dependency>
         <!--当前版本不支持对GeoSearch的使用故引入相关依赖-->
         <dependency>
             <groupId>org.springframework.boot</groupId>
