@@ -6,6 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 > 注:本仓库曾经并存过一套微服务拆分试验代码(`blog-service`、`common-service` 等 7 个 `com.hmtt.*` 模块,Spring Boot 4.1.0 / JDK 17),已经删除,只保留单体版。它的历史仍在上层仓库的初始提交 `2c243dd` 里,需要时可 `git show` 查阅。
 
+## ⚠️ 改动完成后必做
+
+**每次总结性的代码修改完成并提交后,必须更新项目根目录的 `../CHANGELOG.md`。**
+
+在「变更记录」标题**下方**追加一节(**最新的一条放在最上面**),每节包含:日期 · 类型 · 提交哈希 · 影响范围 · 问题 · 改动 · 验证证据。文件末尾附有模板,可直接复制。
+
+小改动(改注释、修错别字)无需记录。
+
 ## 常用命令
 
 ⚠️ **必须用 JDK 8 编译**。本机默认 `JAVA_HOME` 指向 JDK 21,而 Spring Boot 2.3.12 带的 Lombok 1.18.12 在 JDK 21 上会抛 `NoSuchFieldError: Class com.sun.tools.javac.tree.JCTree$JCImport does not have member field 'qualid'`。可用的 JDK 8 在 `C:\Users\20972\.jdks\corretto-1.8.0_492`:
