@@ -3,8 +3,7 @@ local userId=ARGV[2]
 local orderId=ARGV[3]
 local stockKey="seckill:stock:"..voucherId --用..拼接字符串
 local orderKey="seckill:order:"..voucherId
--- ★ [2026-10-15] 新增:库存key不存在时返回3
--- 原写法 tonumber(redis.call('get',stockKey)) 在key不存在时得到nil,与数字比较会直接报错
+--key不存在时get返回false,tonumber后为nil,与数字比较会直接报错,所以先单独判断
 if (redis.call('exists',stockKey)==0) then
     return 3
 end

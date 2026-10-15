@@ -20,14 +20,8 @@ import javax.annotation.Resource;
 import java.util.Collections;
 
 /**
- * <p>
- *  服务实现类
- * </p>
- *
- * <p>秒杀链路分工:本类只做「Lua 原子预扣库存 + 投递订单消息」,响应在毫秒级返回;
- * 真正的落库由 {@link SeckillOrderConsumer} 异步消费 Redis Stream 完成,起到削峰作用。</p>
- *
- * <p>★ [2026-10-15] 消费逻辑(原私有内部类 + 自注入代理)已整体移至 {@link SeckillOrderConsumer}。</p>
+ * 秒杀订单服务:执行 Lua 脚本原子预扣库存并投递订单消息,响应毫秒级返回。
+ * 订单落库由 {@link SeckillOrderConsumer} 异步消费 Redis Stream 完成。
  *
  * @author 虎哥
  * @since 2021-12-22
@@ -69,7 +63,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         if (r== 2)
             return Result.fail("请勿重复下单");
         if (r== 3) {
-            // ★ [2026-10-15] 新增返回码 3:库存 key 不存在(活动未预热),原脚本此处会直接报错
+            // 库存 key 不存在,说明活动还没预热
             log.warn("秒杀券库存未预热(Redis 中无库存 key),已拒绝请求: voucherId={}", voucherId);
             return Result.fail("秒杀尚未开始");
         }
@@ -77,8 +71,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     }
 
     /**
-     * 真正的落库逻辑,由消费者通过接口调用 —— 这样走的是 Spring 事务代理,事务才生效。
-     * (早期版本在同类的子线程里直接 this 调用,事务会失效,所以才需要自注入代理那套写法。)
+     * 落库:乐观锁扣减库存 + 一人一单兜底。
+     * 由消费者通过接口调用,走 Spring 事务代理,事务才生效。
      */
     @Transactional
     public Result createVoucherOrder(VoucherOrder voucherOrder) {

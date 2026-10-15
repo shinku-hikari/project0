@@ -34,25 +34,10 @@ import static com.hmdp.Constant.RedisConstant.SECKILL_ORDER_GROUP;
 import static com.hmdp.Constant.RedisConstant.SECKILL_ORDER_STREAM;
 
 /**
- * 秒杀订单消费者:从 Redis Stream 读取订单消息并落库。
+ * 秒杀订单消费者:异步读取 Redis Stream 中的订单消息并落库,为秒杀接口削峰。
  *
- * <p>消费分两个阶段(Redis 官方推荐的两阶段模式):
- * <ol>
- *     <li>阶段一:用 ID {@code 0} 反复读取,把自己的 PEL(Pending Entries List,
- *         已投递但未 ACK 的消息)处理干净 —— 覆盖消费者崩溃后遗留的消息;</li>
- *     <li>阶段二:切换成 ID {@code >} 读取新消息,配合 block 阻塞等待。</li>
- * </ol>
- *
- * <p><b>注意</b>:ID {@code >} 表示"只要从没投递过的消息",其余任何 ID(含 {@code 0})
- * 读的都是本消费者的 PEL。所以两阶段缺一不可 —— 只用 {@code 0} 会永远读不到新消息,
- * 只用 {@code >} 则崩溃前的消息会永久遗留在 PEL 里没人管。
- *
- * <p>失败处理:业务性拒绝(库存不足、重复下单)属确定性失败,重试无意义,直接 ACK;
- * 系统异常则不予 ACK,留给下一轮重试,投递次数达到 {@code SECKILL_MAX_DELIVERY}
- * 后转入死信队列,避免一条坏消息把队列堵死。
- *
- * <p>★ [2026-10-15] 本类为解决「主循环读不到新消息」与「pending 处理死循环」两个缺陷而新增,
- * 详见项目根目录 CHANGELOG.md。
+ * <p>消费分两阶段:先用 ID 0 清空自己的 PEL(处理上次崩溃遗留的消息),再用 ID &gt; 读取新消息。
+ * 业务性拒绝直接确认,系统异常重试至上限后转入死信队列。
  */
 @Slf4j
 @Component
@@ -67,7 +52,7 @@ public class SeckillOrderConsumer {
         return thread;
     });
 
-    /** 停机标志,@PreDestroy 时置为 false,让消费线程自行退出 */
+    /** 停机标志,置为 false 后消费线程跑完当前一轮就退出 */
     private volatile boolean running = true;
 
     public SeckillOrderConsumer(StringRedisTemplate redisTemplate, IVoucherOrderService voucherOrderService) {
@@ -88,25 +73,24 @@ public class SeckillOrderConsumer {
         log.info("秒杀订单消费者已停止");
     }
 
+    /** 先清空 PEL,再进入常规消费循环。 */
     private void consume() {
         drainPending();
         readNewMessages();
     }
 
     /**
-     * 阶段一:处理本消费者 PEL 中遗留的消息。
-     * 这里 ID 传 {@code 0} 是<b>正确</b>用法 —— 目标就是读 pending。
+     * 阶段一:处理 PEL 中未确认的消息。
      *
-     * <p>★ [2026-10-15] 修复点:读到空即正常 return。
-     * 旧写法是先 {@code list.get(0)} 再判 null,空队列时先抛 IndexOutOfBounds 被 catch 吞掉,
-     * 配合外层 {@code while(true)} 形成死循环。
+     * <p>XREADGROUP 传 ID 0 时读的正是本消费者的 PEL,因此读到空就说明已清干净,可以进入阶段二。
+     * ★ [2026-10-15] 修复点:此处必须"读空即返回",不能对空结果取下标。
      */
     private void drainPending() {
         while (running) {
             try {
                 List<MapRecord<String, Object, Object>> records = read(ReadOffset.from("0"), 10, false);
                 if (records.isEmpty()) {
-                    return; // 读空了说明 PEL 已清干净,正常退出(旧实现在这里 list.get(0) 抛异常导致死循环)
+                    return;
                 }
                 records.forEach(this::process);
             } catch (Exception e) {
@@ -117,10 +101,10 @@ public class SeckillOrderConsumer {
     }
 
     /**
-     * 阶段二:用 {@code >} 阻塞等待新消息。
+     * 阶段二:阻塞等待新消息。
      *
-     * <p>★ [2026-10-15] 修复点:必须用 {@link ReadOffset#lastConsumed()}(即 ID {@code >})。
-     * 旧实现主循环用的是 {@code from("0")},读的是自己的 PEL,新消息永远不会被投递。
+     * <p>XREADGROUP 只有传 ID &gt; 才会返回从未投递过的消息,传其他 ID 读的都是自己的 PEL。
+     * ★ [2026-10-15] 修复点:主循环必须用 {@link ReadOffset#lastConsumed()}(即 ID &gt;)。
      */
     private void readNewMessages() {
         while (running) {
@@ -135,9 +119,11 @@ public class SeckillOrderConsumer {
     }
 
     /**
-     * @param offset 读取位置:新消息用 {@link ReadOffset#lastConsumed()}(即 {@code >}),
+     * 读取消息。
+     *
+     * @param offset 读取位置:新消息用 {@link ReadOffset#lastConsumed()}(即 ID {@code >}),
      *               PEL 用 {@link ReadOffset#from(String)}
-     * @param block  是否阻塞等待;注意 Redis 对非 {@code >} 的 ID 会忽略 BLOCK
+     * @param block  是否阻塞等待。注意 Redis 对非 {@code >} 的 ID 会忽略 BLOCK
      */
     private List<MapRecord<String, Object, Object>> read(ReadOffset offset, int count, boolean block) {
         StreamReadOptions options = StreamReadOptions.empty().count(count);
@@ -151,6 +137,12 @@ public class SeckillOrderConsumer {
         return records == null ? Collections.emptyList() : records;
     }
 
+    /**
+     * 处理单条订单:调业务方法落库,成功后用 XACK 确认。
+     *
+     * <p>业务性拒绝是确定性结果(库存被扣完、该用户已下过单),重试多少次都一样,直接确认;
+     * 系统异常则不予确认,消息留在 PEL 里等下轮重试。
+     */
     private void process(MapRecord<String, Object, Object> record) {
         VoucherOrder order = BeanUtil.fillBeanWithMap(record.getValue(), new VoucherOrder(), true);
         try {
@@ -159,12 +151,10 @@ public class SeckillOrderConsumer {
                 acknowledge(record);
                 return;
             }
-            // 业务拒绝是确定性结果(例如库存已被扣完、该用户已下过单),重试多少次都一样,直接确认掉
             log.warn("订单被业务拒绝,不再重试: orderId={}, reason={}",
                     order.getId(), result == null ? "返回值为空" : result.getErrorMsg());
             acknowledge(record);
         } catch (Exception e) {
-            // 系统异常(数据库不可用等)可能恢复,先不 ACK,留给下一轮重试
             log.error("处理秒杀订单异常: orderId={}, messageId={}", order.getId(), record.getId(), e);
             if (deliveryCount(record.getId()) >= SECKILL_MAX_DELIVERY) {
                 moveToDeadLetterQueue(record, e);
@@ -173,7 +163,7 @@ public class SeckillOrderConsumer {
         }
     }
 
-    /** 查询该消息已被投递的次数,用于判断是否该放弃重试。 */
+    /** 用 XPENDING 查该消息已被投递的次数,判断是否该放弃重试。 */
     private long deliveryCount(RecordId recordId) {
         try {
             PendingMessages pending = redisTemplate.opsForStream().pending(
@@ -192,7 +182,7 @@ public class SeckillOrderConsumer {
         return 1L;
     }
 
-    /** ★ [2026-10-15] 新增:把彻底处理不了的消息转存到死信队列,避免坏消息无限重试堵死队列。 */
+    /** 用 XADD 把彻底处理不了的消息转存到死信队列,保留现场便于事后排查。 */
     private void moveToDeadLetterQueue(MapRecord<String, Object, Object> record, Exception cause) {
         try {
             Map<String, Object> data = new HashMap<>();
@@ -207,6 +197,7 @@ public class SeckillOrderConsumer {
         }
     }
 
+    /** 用 XACK 确认消息,确认后它会从 PEL 中移除,不再被重复投递。 */
     private void acknowledge(MapRecord<String, Object, Object> record) {
         redisTemplate.opsForStream().acknowledge(SECKILL_ORDER_STREAM, SECKILL_ORDER_GROUP, record.getId());
     }
