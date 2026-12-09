@@ -1,0 +1,16 @@
+server:
+  port: 8080
+hm:
+  jwt:
+    location: classpath:hmall.jks # 秘钥地址
+    alias: hmall # 秘钥别名
+    password: ${HM_JWT_PASSWORD} # 从环境变量读取，勿提交真实密码
+    tokenTTL: 30m # 登录有效期
+  auth:
+    excludePaths: # 无需登录校验的路径
+      - /search/**
+      - /users/login
+      - /items/**
+logging:
+  level:
+    org.springframework.cloud.gateway: debug

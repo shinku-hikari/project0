@@ -1,0 +1,94 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: user-service
+  profiles:
+    active: dev
+  # 【新增】Actuator 与 Springfox/Knife4j 冲突，需使用 Ant 路径匹配策略。
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  datasource:
+    url: jdbc:mysql://${HM_DB_HOST}:3306/hm-user?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${HM_DB_USERNAME:root}
+    password: ${HM_DB_PASSWORD}
+  cloud:
+    nacos:
+      server-addr: 192.168.193.131:8848 # nacos地址
+    sentinel:
+      transport:
+        dashboard: 192.168.193.1:8090
+      http-method-specify: true # 开启请求方式前缀
+      # 【新增】从 Nacos 加载流控规则，规则不再依赖控制台临时配置。
+      datasource:
+        flow:
+          nacos:
+            server-addr: 192.168.193.131:8848
+            data-id: sentinel-flow-rules.json
+            group-id: DEFAULT_GROUP
+            data-type: json
+            rule-type: flow
+  # 【新增】Sleuth/Zipkin：user-service 没有 bootstrap.yaml，直接写在本地配置里。
+  sleuth:
+    sampler:
+      probability: 1.0
+  zipkin:
+    base-url: http://192.168.193.131:9411
+    sender:
+      type: web
+# 【新增】Actuator/Prometheus 管理端点，复用业务端口。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+mybatis-plus:
+  configuration:
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+  global-config:
+    db-config:
+      update-strategy: not_null
+      id-type: auto
+logging:
+  level:
+    com.hmall: debug
+  pattern:
+    dateformat: HH:mm:ss:SSS
+  file:
+    path: "logs/${spring.application.name}"
+knife4j:
+  enable: true
+  openapi:
+    title: 黑马商城用户相关接口文档
+    description: "黑马商城用户相关接口文档"
+    email: zhanghuyi@itcast.cn
+    concat: 虎哥
+    url: https://www.itcast.cn
+    version: v1.0.0
+    group:
+      default:
+        group-name: default
+        api-rule: package
+        api-rule-resources:
+          - com.heima.user.controller
+hm:
+  jwt:
+    location: classpath:hmall.jks
+    alias: hmall
+    password: ${HM_JWT_PASSWORD}
+    tokenTTL: 30m
+  auth:
+    excludePaths:
+      - /search/**
+      - /users/login
+      - /items/**
+      - /hi
+# 生成密钥库时请使用自己的密码：keytool -genkeypair -alias hmall -keyalg RSA -keystore hmall.jks

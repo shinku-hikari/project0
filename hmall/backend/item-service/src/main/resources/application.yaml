@@ -1,0 +1,35 @@
+server:
+  port: 8081
+spring:
+  # 【新增】Springfox/Knife4j 与 Actuator 路径匹配策略冲突，使用 Ant 匹配。
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8090
+      http-method-specify: true # 开启请求方式前缀
+  redis:
+    cluster:
+      nodes:
+        - 192.168.193.131:7001
+        - 192.168.193.131:7002
+        - 192.168.193.131:7003
+        - 192.168.193.131:7004
+        - 192.168.193.131:7005
+        - 192.168.193.131:7006
+feign:
+  okhttp:
+    enabled: true # 开启OKHttp连接池支持
+  sentinel:
+    enabled: true # 开启feign对sentinel的支持  使feign访问的服务成为子簇点
+hm:
+  swagger:
+    title: 黑马商城商品相关接口文档
+    package: com.heima.item.controller
+  db:
+    database: hm-item
+
+
+# 生成密钥库时请使用自己的密码：keytool -genkeypair -alias hmall -keyalg RSA -keystore hmall.jks

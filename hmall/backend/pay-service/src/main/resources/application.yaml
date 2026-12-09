@@ -1,0 +1,18 @@
+server:
+  port: 8086
+hm:
+  swagger:
+    title: 黑马商城支付相关接口文档
+    package: com.heima.pay.controller
+  db:
+    database: hm-pay
+  outbox:
+    # relay-interval-ms：中继任务间隔；batch-size：单批扫描条数；
+    # max-retry：最大重试次数；confirm-timeout-ms：等待 broker 确认的超时；
+    # sending-timeout-seconds：发送中状态超过多久视为进程崩溃并恢复。
+    relay-interval-ms: 5000
+    batch-size: 50
+    max-retry: 10
+    confirm-timeout-ms: 3000
+    sending-timeout-seconds: 60
+# 生成密钥库时请使用自己的密码：keytool -genkeypair -alias hmall -keyalg RSA -keystore hmall.jks

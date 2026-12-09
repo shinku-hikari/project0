@@ -1,0 +1,34 @@
+server:
+  port: 8085
+feign:
+  okhttp:
+    enabled: true # 开启OKHttp连接池支持
+  sentinel:
+    enabled: true # 开启Feign对Sentinel的整合
+hm:
+  swagger:
+    title: 黑马商城订单相关接口文档
+    package: com.heima.order.controller
+  db:
+    database: hm-trade
+  order:
+    # 超时关单参数：
+    # timeout-minutes：订单创建后多少分钟仍未支付就关闭。
+    # timeout-lookback-hours：只扫描最近多少小时内创建的订单，避免首次启动关闭历史订单。
+    # timeout-scan-interval-ms：两次扫描之间的间隔（毫秒）。
+    # timeout-batch-size：单次最多处理的订单数。
+    timeout-minutes: 30
+    timeout-lookback-hours: 24
+    timeout-scan-interval-ms: 60000
+    timeout-batch-size: 100
+  reconcile:
+    # 对账参数：
+    # lookback-hours：只对账最近多少小时的订单；
+    # batch-size：单次最多比对多少条；
+    # interval-ms：两次对账之间的间隔。
+    lookback-hours: 24
+    batch-size: 200
+    interval-ms: 600000
+
+
+# 生成密钥库时请使用自己的密码：keytool -genkeypair -alias hmall -keyalg RSA -keystore hmall.jks

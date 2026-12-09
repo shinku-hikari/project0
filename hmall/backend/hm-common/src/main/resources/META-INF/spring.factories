@@ -1,0 +1,9 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+  com.heima.common.config.MyBatisConfig,\
+  com.heima.common.config.JsonConfig, \
+  com.heima.common.config.MqConfig, \
+  com.heima.common.config.mvcConfig, \
+  com.heima.common.config.filterConfig, \
+  com.heima.common.config.CommonExceptionAdviceAutoConfiguration, \
+  com.heima.common.config.SpringfoxCompatConfig, \
+  com.heima.common.config.ObservabilityConfig
