@@ -43,10 +43,10 @@ Spring Boot 2.3.12 / JDK 1.8 / MyBatis-Plus 3.4.3 / Spring Data Redis + Lettuce 
 
 ⚠️ Caffeine 必须停在 **2.9.x**:3.x 起要求 JDK 11。
 
-`src/main/resources/application.yaml` 里的凭据是**硬编码**的:
+`src/main/resources/application.yaml` 的数据库/Redis 凭据通过环境变量提供,仓库不保存明文密码:
 
 - MySQL:`127.0.0.1:3306`,库名 **`toutiao`**(注意:建表脚本却叫 `db/hmdp.sql`,库名对不上,首次搭建需自行确认)。JDBC URL 带 `allowPublicKeyRetrieval=true`:MySQL 8 默认用 `caching_sha2_password`,不开这个参数会报 `Public Key Retrieval is not allowed`。**该参数只适合本地开发**,生产开启等于允许中间人用假公钥骗取密码。
-- Redis:`127.0.0.1:6379`(虚拟机地址,不是 localhost),带密码。
+- Redis:`127.0.0.1:6379`(可用 `REDIS_HOST`/`REDIS_PORT` 覆盖),密码通过 `REDIS_PASSWORD` 提供。
 - 启动类 `HmDianPingApplication`,端口 8081。
 
 注意 pom 里 Lettuce/spring-data-redis 被显式提版本(2.6.2 / 6.1.6):这是为了用上 `GeoSearch` 相关 API,升版本前先确认 GEO 功能不受影响。
