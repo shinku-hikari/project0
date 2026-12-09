@@ -132,3 +132,20 @@ Spring Boot 2.3.12 / JDK 1.8 / MyBatis-Plus 3.4.3 / Spring Data Redis + Lettuce 
 - **常量类有两个,包名极易混**:`com.hmdp.Constant.RedisConstant`(大写 C,放 `CACHE_EMPTY_KEY`、`CACHE_SHOP_LOGIC_KEY`、`SECKILL_ORDER_KEY` 等)与 `com.hmdp.utils.RedisConstants`(小写 s,放 `CACHE_SHOP_KEY`、`LOCK_SHOP_KEY`、`LOGIN_*` 等)。加常量前先确认放哪个。
 - **图片上传目录对不上**:`utils/SystemConstants.IMAGE_UPLOAD_DIR` 硬编码为 `D:\nginx\nginx-toutiao\html\hmdp\imgs`,与本仓库 `frontend/html/hmdp/imgs` **不是同一路径**。想让上传的图片能被前端访问到,要么改这个常量,要么保证部署时 nginx 根目录就是它指向的位置。
 - 自定义 SQL 在 `resources/mapper/VoucherMapper.xml`;Lua 脚本 `sekKillVoucher.lua`、`unlock.lua` 在 `resources/` 下。
+
+---
+
+## 【临时】面试资料整理任务(本节生效期间优先于上文)
+
+目标:读代码,为 Java 后端实习面试整理资料。**整理完成后删除本节。**
+
+### 规则
+- 只读代码。不修改任何源码、配置、SQL、pom;只允许在 `docs/interview/` 下新建文件
+- 本任务不是代码修改,**不要提交 git,不要更新 `../CHANGELOG.md`**,上文"改动完成后必做"在本任务中不适用
+- 每条结论必须标注代码位置(文件路径 + 类名/方法名,尽量带行号)
+- 找不到代码证据的内容写"[待确认]",不要推测,不要用常见做法补全
+- 上文 CLAUDE.md 的描述只当线索,**以代码现状为准**;若两者不一致,指出差异
+- git 仓库在上一层目录,查历史请在 `..` 下用 `git log` / `git show`(单体版的修复提交如 `edd0270`)
+- 区分"教程原有"与"我后来改动/新增"的部分;无法判断就标"[待确认]"
+- 输出中文 Markdown,统一放 `docs/interview/`
+- 不确定时,列出你查过哪些文件、为什么没找到

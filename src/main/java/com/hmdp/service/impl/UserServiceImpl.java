@@ -69,7 +69,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 //            return Result.fail("验证码错误");
 //        }
         String rightCode=redisTemplate.opsForValue().get(LOGIN_PHONE_KEY + phone);
-        if (rightCode==null&&!rightCode.equals(code))
+        //修正:原为 && ,导致验证码非空时恒不拦截(任意验证码可登录)、为空时 NPE,应为 ||
+        if (rightCode==null||!rightCode.equals(code))
             return Result.fail("验证码错误");
         User user = query().eq("phone", phone).one();
         if(user==null){
@@ -115,13 +116,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             return Result.ok(0);
         Integer number= list.get(0).intValue();
         int signCount = 0;
-        while (number!=0)
-        {
-            if ((number & 1)==1)
-            {
-                signCount++;
-                number>>>=1;
+        //修正:原把右移写在 if 内,最低位为 0 时 number 不变,导致死循环
+        while (number != 0) {
+            if ((number & 1) == 0) {
+                break;          // 遇到未签到的那天即停止,只统计连续天数
             }
+            signCount++;
+            number >>>= 1;
         }
         return Result.ok(signCount);
     }

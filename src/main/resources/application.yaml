@@ -7,10 +7,12 @@ spring:
     driver-class-name: com.mysql.jdbc.Driver
     url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/toutiao?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}"
     username: ${MYSQL_USERNAME:root}
+    # 数据库密码通过环境变量提供,不要写默认值
     password: ${MYSQL_PASSWORD:}
   redis:
     host: ${REDIS_HOST:127.0.0.1}
     port: ${REDIS_PORT:6379}
+    # Redis 密码通过环境变量提供,不要写默认值
     password: ${REDIS_PASSWORD:}
     lettuce:
       pool:

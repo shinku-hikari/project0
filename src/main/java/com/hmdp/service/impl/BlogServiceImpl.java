@@ -151,7 +151,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         for (ZSetOperations.TypedTuple typedTuple: typedTuples)
         {
             ids.add(Long.valueOf(String.valueOf(typedTuple.getValue())));
-            Long time = Long.valueOf(String.valueOf(typedTuple.getValue()));
+            //修正:原取 getValue()(blogId),滚动分页的游标应为 getScore()(发布时间戳)
+            Long time = typedTuple.getScore().longValue();
             if (time.equals(minTime))
                 os++;
             else {

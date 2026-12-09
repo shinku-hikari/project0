@@ -29,6 +29,7 @@ public class CacheInvalidationListener implements MessageListener {
      * <p>注意:这里拿到的是原始字节数组,不会经过 RedisTemplate 配置的序列化器,
      * 必须自己按 UTF-8 解码,否则 key 会带着序列化后的前缀而匹配不上。
      */
+    //监听到消息对消息的处理
     @Override
     public void onMessage(Message message, byte[] pattern) {
         String key = new String(message.getBody(), StandardCharsets.UTF_8);

@@ -25,6 +25,7 @@ public class CacheConfig {
     public RedisMessageListenerContainer cacheInvalidationContainer(
             RedisConnectionFactory connectionFactory,
             CacheInvalidationListener cacheInvalidationListener) {
+        //简单来说就做两步,首先注册container,然后连接工厂直接使用bean中提供的,注入自己的listener,以及监听频道
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
         container.addMessageListener(cacheInvalidationListener, new ChannelTopic(CACHE_INVALIDATE_CHANNEL));
